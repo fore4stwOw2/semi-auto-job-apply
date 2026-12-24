@@ -1,0 +1,14 @@
+import { listPages, connectPage, sleep } from './cdp_helpers.mjs';
+const t = (await listPages()).find(p => p.url.includes('/job_detail/c0d5c4940ec469110n193ty7FFRV'));
+const c = await connectPage(p => p.id === t.id);
+const r = JSON.parse(await c.evaluate(`(() => { const el = [...document.querySelectorAll('div,a,button,span')].find(e => (e.innerText||'').trim()==='立即沟通' && e.getBoundingClientRect().width>0); const b = el.getBoundingClientRect(); return JSON.stringify({x: b.x+b.width/2, y: b.y+b.height/2}); })()`));
+console.log('click at', r);
+await c.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r.x, y: r.y });
+await sleep(200);
+await c.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: r.x, y: r.y, button: 'left', clickCount: 1 });
+await sleep(90);
+await c.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: r.x, y: r.y, button: 'left', clickCount: 1 });
+await sleep(3500);
+const after = await c.evaluate(`JSON.stringify({url: location.href, tail: document.body.innerText.replace(/\\s+/g,' ').slice(-260)})`);
+console.log(after);
+c.close(); process.exit(0);
