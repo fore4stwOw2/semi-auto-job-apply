@@ -1,7 +1,17 @@
 node_modules/
+dist/
+semi-auto-job-apply-*.tgz
 .env
 *.log
 *.png
 *.webp
 msg/
 jobs/
+.job-data/
+*.db
+*.db-*
+*.sqlite*
+inbox*.json
+watch-last.json
+STOP
+msg.txt

@@ -1,6 +1,10 @@
 import { listPages, connectPage, sleep } from './cdp_helpers.mjs';
+import { required } from './lib/ledger.mjs';
+
+const schoolName = required(process.env.JOB_SCHOOL, 'JOB_SCHOOL');
+const majorName = required(process.env.JOB_MAJOR, 'JOB_MAJOR');
 const pages = await listPages();
-const t = pages.find(p => p.url.includes('c.liepin.com/resume/create'));
+const t = pages.find(p => p.url.startsWith('https://c.liepin.com/resume/create'));
 const c = await connectPage(p => p.id === t.id);
 // refill school & major (cleared by reload)
 const r0 = await c.evaluate(`(() => {
@@ -8,8 +12,8 @@ const r0 = await c.evaluate(`(() => {
   const ins=[...document.querySelectorAll('input[type=search]')].filter(e=>e.getBoundingClientRect().width>200);
   const school=ins.find(e=>Math.round(e.getBoundingClientRect().y)<320);
   const major=ins.find(e=>Math.round(e.getBoundingClientRect().y)>320 && Math.round(e.getBoundingClientRect().x)>600);
-  if(school){setter.call(school,'广东石油化工学院');school.dispatchEvent(new Event('input',{bubbles:true}));}
-  if(major){setter.call(major,'网络工程');major.dispatchEvent(new Event('input',{bubbles:true}));}
+  if(school){setter.call(school,${JSON.stringify(schoolName)});school.dispatchEvent(new Event('input',{bubbles:true}));}
+  if(major){setter.call(major,${JSON.stringify(majorName)});major.dispatchEvent(new Event('input',{bubbles:true}));}
   return JSON.stringify({school:school?school.value:null, major:major?major.value:null});
 })()`);
 console.log('refill:', r0);

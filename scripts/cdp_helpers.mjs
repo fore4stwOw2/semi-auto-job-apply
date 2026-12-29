@@ -6,7 +6,7 @@ export const CDP_BASE = 'http://127.0.0.1:9333';
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 export async function listPages() {
-  const r = await fetch(CDP_BASE + '/json/list');
+  const r = await fetch(CDP_BASE + '/json/list', { signal: AbortSignal.timeout(5000) });
   return (await r.json()).filter(t => t.type === 'page');
 }
 
@@ -30,10 +30,27 @@ export async function connectPage(match) {
     const m = JSON.parse(ev.data);
     if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
   };
-  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+  ws.onclose = () => {
+    for (const callback of pending.values()) callback({ error: 'CDP disconnected' });
+    pending.clear();
+  };
+  await new Promise((res, rej) => {
+    const timer = setTimeout(() => { ws.close(); rej(Error('CDP connect timeout')); }, 8000);
+    ws.onopen = () => { clearTimeout(timer); res(); };
+    ws.onerror = () => { clearTimeout(timer); rej(Error('CDP connect failed')); };
+  });
   const send = (method, params = {}) => new Promise((res, rej) => {
     const id = ++seq;
-    pending.set(id, m => m.error ? rej(new Error(method + ': ' + JSON.stringify(m.error))) : res(m.result));
+    if (ws.readyState !== WebSocket.OPEN) return rej(Error('CDP disconnected'));
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      rej(Error(method + ' timeout'));
+    }, 20000);
+    pending.set(id, m => {
+      clearTimeout(timer);
+      if (m.error) rej(new Error(method + ': ' + JSON.stringify(m.error)));
+      else res(m.result);
+    });
     ws.send(JSON.stringify({ id, method, params }));
   });
   const evaluate = async (expression) => {

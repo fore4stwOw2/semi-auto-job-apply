@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {openLedger,importRows,record,findJob} from '../scripts/lib/ledger.mjs';
+import {syncSnapshot,classify,review} from '../scripts/lib/inbox.mjs';
+import {followups,report} from '../scripts/lib/report.mjs';
+
+const at='2026-12-22T10:00:00+08:00';
+test('reversible transfers match the three inspected rendered DOM contracts',t=>{
+ const dir=mkdtempSync(join(tmpdir(),'job-fixtures-'));const db=openLedger(dir);t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true});});
+ const [id]=importRows(db,[{platform:'boss',job_key:'boss-thread-job',title:'AI售前',company:'示例公司',city:'深圳',thread:'boss-thread-1',recruiter:'boss-hr-1',events:[{kind:'delivered',at}]}]);
+ const incoming={platform:'boss',thread:'boss-thread-1',recruiter:'boss-hr-1',job_key:'boss-thread-job',message_id:'m2',direction:'in',body:'请发简历',at:Date.parse(at)+3600000};
+ syncSnapshot(db,{sessions:[{...incoming,needs_confirmation:false}],active:null});
+ assert.equal(report(db).boss.resume_requested,0);
+ assert.equal(db.prepare('SELECT count(*) n FROM messages').get().n,1);
+ assert.equal(db.prepare('SELECT needs_confirmation FROM messages').get().needs_confirmation,1);
+ assert.equal(followups(db,Date.parse(at)+100*3600000).length,0);
+ assert.equal(classify('请发简历'), 'resume_requested');
+ assert.ok(findJob(db,'boss','boss-thread-job'));
+ const result=syncSnapshot(db,{sessions:[],active:{...incoming,messages:[{...incoming,message_id:'m2',needs_confirmation:false}]}});
+ assert.equal(db.prepare('SELECT count(*) n FROM messages').get().n,1);
+ assert.equal(db.prepare('SELECT needs_confirmation FROM messages').get().needs_confirmation,1);
+ assert.equal(result.added.length,0);
+ assert.equal(report(db).boss.resume_requested,0);
+ review(db,1,'resume_requested');
+ assert.equal(report(db).boss.resume_requested,1);
+ assert.equal(id,1);
+});

@@ -1,19 +1,34 @@
-import { listPages, connectPage, sleep } from './cdp_helpers.mjs';
-const nameKey = process.argv[2];
-const pages = await listPages();
-const c = await connectPage(p => p.id === pages.find(x=>x.id.startsWith('1845A212')).id);
-await c.send('Page.navigate', { url: 'https://i.zhaopin.com/im' });
-await sleep(4000);
-// click 新招呼 tab then session by name
-await c.evaluate(`(() => { const el=[...document.querySelectorAll('div,span,li,button,a')].find(e => (e.innerText||'').trim().startsWith('新招呼')); if (el) el.click(); return !!el; })()`);
-await sleep(800);
-const clicked = await c.evaluate(`(() => { const el=[...document.querySelectorAll('.im-session-item')].find(e => (e.innerText||'').includes(${JSON.stringify(nameKey)})); if (!el) return 'no-session'; el.click(); return 'session-clicked'; })()`);
-console.log('SESSION', clicked);
-await sleep(1200);
-const btns = await c.evaluate(`JSON.stringify([...document.querySelectorAll('button')].filter(e => e.getBoundingClientRect().width > 0 && (e.innerText||'').trim() === '拒绝').map(e => ({cls: String(e.className).slice(0,60), x: Math.round(e.getBoundingClientRect().x), y: Math.round(e.getBoundingClientRect().y)})))`);
-console.log('REJECT_BTNS', btns);
-const r = await c.evaluate(`(() => { const btn=[...document.querySelectorAll('button')].find(e => e.getBoundingClientRect().width > 0 && (e.innerText||'').trim() === '拒绝'); if (!btn) return 'no-btn'; btn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return 'rejected-clicked'; })()`);
-console.log('REJECT', r);
-await sleep(1500);
-console.log('TAIL', (await c.evaluate('document.body.innerText.replace(/\\s+/g," ")')).slice(-400));
-c.close(); process.exit(0);
+import { withPage } from './lib/browser.mjs';
+import { required } from './lib/ledger.mjs';
+
+const name = required(process.argv[2], '招聘者姓名');
+try {
+  await withPage('zhilian', async page => {
+    await page.navigate('https://i.zhaopin.com/im');
+    await page.wait((_, { all, text }) => {
+      const tab = all('li,button,a,[role=tab]').filter(e => text(e).startsWith('新招呼'));
+      if (tab.length !== 1) return false;
+      tab[0].click();
+      return true;
+    }, {}, '新招呼');
+    await page.wait(({ name }, { all, text }) => {
+      const rows = all('.im-session-item').filter(e => text(e).includes(name));
+      if (rows.length > 1) throw Error('存在同名会话');
+      if (!rows.length) return false;
+      rows[0].click();
+      return true;
+    }, { name }, '唯一会话');
+    await page.wait(({ name }, { all, one, text }) => {
+      const chat = one('.im-chat-window,.im-chat');
+      if (!chat || !text(one('.im-chat-header', chat)).includes(name)) return false;
+      const buttons = all('button', chat).filter(e => text(e) === '拒绝' && !e.disabled);
+      if (buttons.length !== 1) return false;
+      buttons[0].click();
+      return true;
+    }, { name }, '核对会话及拒绝按钮');
+    console.log('已点击拒绝，请核对平台结果');
+  });
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+}
