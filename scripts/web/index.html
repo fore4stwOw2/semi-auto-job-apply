@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>求职工作台</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a href="#main" class="skip">跳到主要内容</a>
+  <header><div class="shell bar">
+    <strong class="brand"><span class="logo" aria-hidden="true"></span>求职工作台</strong>
+    <nav aria-label="工作台">
+      <a href="#jobs">岗位库</a><a href="#records">投递记录</a><a href="#messages">收件箱<span id="badge"></span></a><a href="#reports">转化分析</a>
+    </nav>
+    <div class="tools"><button id="health" title="环境自检">本地账本</button><button id="settings">求职偏好</button></div>
+  </div></header>
+  <main class="shell" id="main" tabindex="-1">
+    <div class="page-title"><h1 id="title">岗位库</h1><div id="actions"></div></div>
+    <div id="stats"></div>
+    <section id="view" aria-labelledby="title"></section>
+  </main>
+  <div role="status" id="status"></div>
+  <dialog aria-labelledby="dialog-title" id="dialog">
+    <div class="dialog-head"><h1 id="dialog-title"></h1><form method="dialog"><button aria-label="关闭">×</button></form></div>
+    <div id="content"></div>
+    <p id="error" role="alert"></p>
+  </dialog>
+  <template id="preferences">
+    <form id="preferences-form">
+      <div class="fields">
+        <div><label for="cities">目标城市（逗号分隔）</label><input id="cities" placeholder="不限"></div>
+        <div><label for="years">工作经验（年）</label><input type="number" id="years" min="0" step="0.5" placeholder="待确认"></div>
+        <div><label for="education">最高学历</label><select id="education"><option value="">待确认</option><option>高中</option><option>大专</option><option>本科</option><option>硕士</option><option>博士</option></select></div>
+        <div><label for="minMonthlyK">最低月薪（K）</label><input type="number" id="minMonthlyK" min="0" step="any" placeholder="不限"></div>
+        <div><label for="freshGraduate">应届身份</label><select id="freshGraduate"><option value="">待确认</option><option value="true">应届</option><option value="false">非应届</option></select></div>
+        <div><label for="graduationYear">毕业年份</label><input id="graduationYear" type="number" min="1900" max="2200"></div>
+        <div><label for="exclude">排除词（逗号分隔）</label><input id="exclude"></div>
+        <div><label for="threshold">推荐分数线</label><input id="threshold" type="number" required min="0" max="100"></div>
+      </div>
+      <label for="directions">求职方向和关键词</label>
+      <textarea id="directions" rows="4" aria-describedby="format" placeholder="财务：预算，审计，报表"></textarea>
+      <small id="format">每行一个方向，用冒号分隔方向名和关键词。推荐至少需要命中两个词。</small>
+      <button class="primary" type="submit">保存偏好</button>
+    </form>
+  </template>
+</body>
+</html>

@@ -1,0 +1,106 @@
+{
+  "cities": [],
+  "years": null,
+  "minMonthlyK": null,
+  "threshold": 60,
+  "education": null,
+  "freshGraduate": null,
+  "graduationYear": null,
+  "exclude": [],
+  "directions": {},
+  "resumes": {},
+  "experience": "",
+  "qa": [
+    {
+      "keywords": [
+        "期望薪资",
+        "薪资要求"
+      ],
+      "answer": "",
+      "source": "",
+      "avoid": []
+    },
+    {
+      "keywords": [
+        "现居",
+        "到岗"
+      ],
+      "answer": "",
+      "source": "",
+      "avoid": []
+    },
+    {
+      "keywords": [
+        "离职",
+        "看机会"
+      ],
+      "answer": "",
+      "source": "",
+      "avoid": []
+    },
+    {
+      "keywords": [
+        "匹配的经验",
+        "项目经验"
+      ],
+      "answer": "",
+      "source": "",
+      "avoid": []
+    },
+    {
+      "keywords": [
+        "驻场",
+        "外包"
+      ],
+      "answer": "",
+      "source": "",
+      "avoid": []
+    },
+    {
+      "keywords": [
+        "英语",
+        "英文"
+      ],
+      "answer": "",
+      "source": "",
+      "avoid": []
+    },
+    {
+      "keywords": [
+        "学历",
+        "院校"
+      ],
+      "answer": "",
+      "source": "",
+      "avoid": []
+    },
+    {
+      "keywords": [
+        "在职",
+        "离职状态"
+      ],
+      "answer": "",
+      "source": "",
+      "avoid": []
+    },
+    {
+      "keywords": [
+        "用过",
+        "工具"
+      ],
+      "answer": "",
+      "source": "",
+      "avoid": []
+    },
+    {
+      "keywords": [
+        "线上面试",
+        "远程面试"
+      ],
+      "answer": "",
+      "source": "",
+      "avoid": []
+    }
+  ],
+  "jobQa": []
+}

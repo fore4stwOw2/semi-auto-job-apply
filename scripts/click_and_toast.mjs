@@ -1,20 +1,3 @@
-import fs from 'node:fs';
-import { listPages, connectPage, sleep } from './cdp_helpers.mjs';
-const host = process.argv[2];
-const t = (await listPages()).find(p => p.url.includes(host));
-const c = await connectPage(p => p.id === t.id);
-const r = JSON.parse(await c.evaluate(`(() => { const el = [...document.querySelectorAll('div,a,button,span')].find(e => (e.innerText||'').trim()==='立即沟通' && e.getBoundingClientRect().width>0); const b = el.getBoundingClientRect(); return JSON.stringify({x: b.x+b.width/2, y: b.y+b.height/2}); })()`));
-await c.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r.x, y: r.y });
-await sleep(200);
-await c.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: r.x, y: r.y, button: 'left', clickCount: 1 });
-await sleep(90);
-await c.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: r.x, y: r.y, button: 'left', clickCount: 1 });
-await sleep(1200);
-const toast = await c.evaluate(`(() => {
-  const els = [...document.querySelectorAll('[class*=toast], [class*=message-tip], [class*=dialog], [class*=popover], [class*=verify], [class*=captcha]')].filter(e=>{const r=e.getBoundingClientRect(); return r.width>0&&r.height>0;});
-  return JSON.stringify({toasts: els.map(e=>(e.innerText||'').replace(/\\s+/g,' ').trim().slice(0,120)).filter(Boolean).slice(0,10), tail: document.body.innerText.replace(/\\s+/g,' ').slice(-200)});
-})()`);
-console.log(toast);
-const shot = await c.send('Page.captureScreenshot', { format: 'png' });
-fs.writeFileSync('shot_jiulong2.png', Buffer.from(shot.data, 'base64'));
-c.close(); process.exit(0);
+import { runLegacy } from './lib/legacy.mjs';
+
+await runLegacy(import.meta.url);
