@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { getJob, required, saveJob } from './ledger.mjs';
+import { atomic, findJob, getJob, required, sameCompany, saveJob } from './ledger.mjs';
 import { withPage } from './browser.mjs';
 import { cards, search, bossUrl } from './search.mjs';
 import { chatPage, panel, recipient, selectBoss, sendMessage } from './chat.mjs';
@@ -10,11 +10,21 @@ export const readMessage = path => required(readFileSync(required(path, '消息�
 export function detail({ platform, key, title, company, step }, { all, one, text, identity }) {
   const boss = platform === 'boss';
   const liepin = platform === 'liepin';
-  if (boss && location.pathname !== '/job_detail/' + key + '.html') throw Error('岗位路径变化');
+  if (!(boss && step === 'inspect') && (!title?.trim() || !company?.trim())) throw Error('缺少岗位名称或公司');
+  if (boss) {
+    if (location.pathname !== '/job_detail/' + key + '.html') throw Error('岗位路径变化');
+    const currentTitle = text(one('.job-banner h1'));
+    const currentCompany = text(one('.sider-company .company-info a') || one('.sider-company .company-info'));
+    if (!currentTitle || !currentCompany) return null;
+    if (step === 'inspect') return { title: currentTitle, company: currentCompany };
+    if (currentTitle !== title || currentCompany !== company) throw Error('岗位名称或公司已变化');
+  }
   const root = boss ? document : one(liepin ? '.search-job-detail-card' : '.job-detail-summary');
   if (!root) return null;
-  const summary = boss ? all('.job-banner,.job-primary,.company-info,.sider-company').map(text).join(' ') : text(root);
-  if (!summary || !summary.includes(title) || !summary.includes(company)) return null;
+  if (!boss) {
+    const summary = text(root);
+    if (!summary.includes(title) || !summary.includes(company)) return null;
+  }
   const actual = boss ? key : identity(root) || root.__vue__?.$props?.jobDetail?.detailedPosition?.number
     || root.__vueParentComponent?.props?.jobDetail?.detailedPosition?.number;
   if (!actual || actual !== key) return null;
@@ -30,7 +40,7 @@ export function detail({ platform, key, title, company, step }, { all, one, text
   return true;
 }
 
-async function applyOnce(db, page, job, args, message) {
+async function applyOnce(db, page, job, args, message, chatKeyword) {
   const { platform } = job;
   await page.wait(detail, args, '核对岗位 ID、详情与操作按钮');
   await perform(db, job, platform === 'liepin' ? 'opened' : 'delivered', '', async () => {
@@ -45,7 +55,7 @@ async function applyOnce(db, page, job, args, message) {
   if (!message) return { id: job.id, kind: 'delivered' };
   if (platform === 'boss') {
     await page.navigate('https://www.zhipin.com/web/geek/chat');
-    await selectBoss(page, args.company);
+    await selectBoss(page, chatKeyword);
   } else if (platform === 'zhilian') {
     await page.wait((_, { all, text }) => {
       const buttons = all('.deliver-greeting-modal button').filter(b => text(b) === '继续沟通');
@@ -62,18 +72,19 @@ export async function apply(db, platform, args, greetOnly = false, currentUrlPar
     const [href, company, file] = args;
     const target = greetOnly && !href ? null : bossUrl(href);
     const message = greetOnly ? null : readMessage(file);
-    if (!greetOnly) required(company, '公司关键词');
+    const keyword = greetOnly && company == null ? null : required(company, '公司关键词');
     return withPage(platform, async page => {
       const { key, url } = target || bossUrl(await page.run(() => location.href));
       if (target) await page.navigate(url);
-      const info = await page.wait(({ key }, { text }) => {
-        if (location.pathname !== '/job_detail/' + key + '.html') return null;
-        const title = text(document.querySelector('.job-banner h1'));
-        const company = text(document.querySelector('.sider-company .company-info a,.sider-company .company-info'));
-        return title && company ? { title, company } : null;
-      }, { key }, '核对公司与岗位');
-      const job = saveJob(db, { platform, job_key: key, ...info }, { preserve: true });
-      return applyOnce(db, page, job, { platform, key, title: job.title || '', company: company || '' }, message);
+      const info = await page.wait(detail, { platform, key, step: 'inspect' }, '核对公司与岗位');
+      if (keyword && !info.company.includes(keyword)) throw Error('公司关键词与岗位详情不符');
+      const job = atomic(db, () => {
+        const known = findJob(db, platform, key);
+        if (known?.company && !sameCompany(known.company, info.company)) throw Error('公司与岗位账本不符');
+        if (known?.title && known.title !== info.title) throw Error('职位与岗位账本不符');
+        return saveJob(db, { platform, job_key: key, ...info }, { preserve: true });
+      });
+      return applyOnce(db, page, job, { platform, key, ...info }, message, keyword);
     }, url => target ? !url.includes('/web/geek/chat') : url.includes('/job_detail/') && url.includes(currentUrlPart));
   }
   const [keyword, title, company, extra] = args;

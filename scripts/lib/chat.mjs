@@ -168,7 +168,6 @@ export function previews({ platform }, { all, text, propsOf }) {
   const nodes = all(selectors[platform]).filter(n => !n.parentElement.closest(selectors[platform]));
   return nodes.map(node => {
     const cardProps = propsOf(node);
-    const reactItem = cardProps.contact ? cardProps : null;
     const { source: boss = {}, session = {}, contact = {} } = cardProps;
     const data = node.closest('[data-thread-id],[data-session-id],[data-conversation-id]')?.dataset || {};
     const thread = boss.uniqueId || session.sessionid || contact.id || data.threadId || data.sessionId || data.conversationId;
@@ -185,13 +184,11 @@ export function previews({ platform }, { all, text, propsOf }) {
     const mid = boss.lastMsgId || contact.latestMsgId;
     const at = Number(boss.lastTS || session.sendTime || contact.latestMsgTime);
     const unread = boss.unreadCount ?? session.unreadCount ?? contact.unReadCnt;
-    const needsConfirmation = !thread || !(boss.encryptBossId || session.peerPartnerId || contact.oppositeUserId || reactItem?.contact?.oppositeUserId);
     return { platform, thread, recruiter,
       job_key: boss.encryptJobId || session.jobNumber || contact.jobNumber || data.jobId,
-      company: boss.brandName || session.companyName || contact.company || reactItem?.contact?.company,
-      title: session.jobTitle || contact.jobTitle || reactItem?.contact?.jobTitle || text(node.querySelector('.im-session-item__job')) || undefined,
-      recruiter: boss.encryptBossId || session.peerPartnerId || contact.oppositeUserId || reactItem?.contact?.oppositeUserId,
-      needs_confirmation: needsConfirmation || direction === 'unknown',
+      company: boss.brandName || session.companyName || contact.company,
+      title: session.jobTitle || contact.jobTitle || text(node.querySelector('.im-session-item__job')) || undefined,
+      needs_confirmation: !thread || !recruiter || direction === 'unknown',
       message_id: mid ? String(mid) : undefined, at: at > 1e12 ? at : undefined,
       direction, status, body, unread: unread == null ? !!node.querySelector('.unread,.badge,.red-dot,[data-unread]') : Number(unread) > 0 };
   });

@@ -351,11 +351,10 @@ test('BOSS detail recognizes the startchat status span as delivery receipt', () 
   try {
     const helpers = {
       all(selector) {
-        if (selector.startsWith('.job-banner')) return [{ innerText: '模型评测 示例公司' }];
         if (selector.includes('.status.success')) return [{ innerText: '已发送' }];
         return [];
       },
-      one: () => null,
+      one: selector => ({ innerText: selector === '.job-banner h1' ? '模型评测' : '示例公司' }),
       text: node => node?.innerText || '',
       identity: () => 'job_1',
     };

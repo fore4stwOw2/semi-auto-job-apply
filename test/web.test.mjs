@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { workbench } from '../scripts/web/server.mjs';
 import { initProfile, readProfile } from '../scripts/lib/profile.mjs';
 import { legacyArgs } from '../scripts/lib/legacy.mjs';
+import { importRows, openLedger } from '../scripts/lib/ledger.mjs';
 
 async function start(t, options) {
   const server = workbench(options);
@@ -64,6 +65,31 @@ test('web settings preserve private fields, import and preview use only local op
   const plan = await call('preview', { id: 1, operation: 'apply', message: '您好' });
   assert.equal(plan.blocked, null);
   assert.deepEqual((await call('state')).jobs, result.jobs);
+});
+
+test('invalid assessment JSON and malformed fields only affect the corrupted rows', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'web-assessment-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const db = openLedger(directory);
+  const valid = { score: 60, verdict: 'recommend', fit: ['评测'], gaps: [], reasons: [] };
+  try {
+    const update = db.prepare("UPDATE applications SET assessment=?,score=60,verdict='recommend' WHERE id=?");
+    for (const [index, raw] of ['{', 'null', '{"fit":1}', JSON.stringify(valid)].entries()) {
+      const [id] = importRows(db, [{ platform: 'boss', job_key: 'job_' + index }]);
+      update.run(raw, id);
+    }
+  } finally {
+    db.close();
+  }
+  const { call } = await start(t, { directory });
+  const { jobs } = await call('state');
+  assert.equal(jobs.length, 4);
+  for (const item of jobs.slice(0, 3)) {
+    assert.equal(item.assessment, null);
+    assert.equal(item.verdict, null);
+    assert.equal(item.score, null);
+  }
+  assert.deepEqual(jobs[3].assessment, valid);
 });
 
 test('compatibility entries preserve platform argument order and greeting semantics', () => {
