@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { atomic, findJob, getJob, required, sameCompany, saveJob } from './ledger.mjs';
+import { atomic, findJob, getJob, required, saveJob } from './ledger.mjs';
 import { withPage } from './browser.mjs';
 import { cards, search, bossUrl } from './search.mjs';
 import { chatPage, panel, recipient, selectBoss, sendMessage } from './chat.mjs';
@@ -14,7 +14,7 @@ export function detail({ platform, key, title, company, step }, { all, one, text
   if (boss) {
     if (location.pathname !== '/job_detail/' + key + '.html') throw Error('岗位路径变化');
     const currentTitle = text(one('.job-banner h1'));
-    const currentCompany = text(one('.sider-company .company-info a') || one('.sider-company .company-info'));
+    const currentCompany = text(one('.sider-company .company-info .company-name') || one('.sider-company .company-info a'));
     if (!currentTitle || !currentCompany) return null;
     if (step === 'inspect') return { title: currentTitle, company: currentCompany };
     if (currentTitle !== title || currentCompany !== company) throw Error('岗位名称或公司已变化');
@@ -80,7 +80,8 @@ export async function apply(db, platform, args, greetOnly = false, currentUrlPar
       if (keyword && !info.company.includes(keyword)) throw Error('公司关键词与岗位详情不符');
       const job = atomic(db, () => {
         const known = findJob(db, platform, key);
-        if (known?.company && !sameCompany(known.company, info.company)) throw Error('公司与岗位账本不符');
+        // A fuzzy match can flag a duplicate, but cannot authorize a greeting.
+        if (known?.company && known.company !== info.company) throw Error('公司与岗位账本不符');
         if (known?.title && known.title !== info.title) throw Error('职位与岗位账本不符');
         return saveJob(db, { platform, job_key: key, ...info }, { preserve: true });
       });

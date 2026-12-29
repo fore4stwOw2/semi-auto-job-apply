@@ -27,9 +27,10 @@ test('every top-level script outside the CLI, monitor and CDP module is a regist
 });
 
 // Exercise the real CLI, browser evaluator and ledger with an isolated fake tab.
-function offlineCli(t) {
+function offlineCli(t, jobs = []) {
   const cwd = folder(t);
   cpSync(new URL('../scripts/', import.meta.url), join(cwd, 'scripts'), { recursive: true });
+  writeFileSync(join(cwd, 'jobs.json'), JSON.stringify(jobs));
   writeFileSync(join(cwd, 'scripts/cdp_helpers.mjs'), `
     export const CDP_BASE = 'offline';
     export const sleep = () => { throw Error('未匹配到预期的模拟页面'); };
@@ -44,9 +45,14 @@ function offlineCli(t) {
       querySelectorAll(selector) {
         if (selector.startsWith('.empty-result')) return [visible('没有结果')];
         if (selector === '.job-banner h1') return [visible('测试职位')];
+        if (process.env.COMPANY_BLOCK_ONLY) {
+          if (selector === '.sider-company .company-info') return [visible('乙方科技\\n合作客户：甲方科技')];
+          if (selector.startsWith('.sider-company')) return [];
+        }
         if (selector === '.sider-company .company-info a') {
           companyReads++;
-          return [visible(process.env.CHANGE_COMPANY && companyReads >= 3 ? '示例公司分部' : '示例公司')];
+          const company = process.env.TEST_COMPANY || '示例公司';
+          return [visible(process.env.CHANGE_COMPANY && companyReads >= 3 ? '示例公司分部' : company)];
         }
         if (selector.startsWith('a.btn-startchat')) return [{ ...visible('立即沟通'), matches: () => false, click: () => { clicked = true; } }];
         if (selector.includes('.status.success') && clicked) return [visible('已发送')];
@@ -64,7 +70,8 @@ function offlineCli(t) {
     }
   `);
   return (args, environment = {}) => execFileSync(process.execPath, ['scripts/jobs.mjs', ...args], {
-    cwd, encoding: 'utf8', stdio: 'pipe', env: { ...process.env, CHANGE_COMPANY: '', ...environment },
+    cwd, encoding: 'utf8', stdio: 'pipe',
+    env: { ...process.env, CHANGE_COMPANY: '', COMPANY_BLOCK_ONLY: '', TEST_COMPANY: '', ...environment },
   });
 }
 
@@ -84,6 +91,23 @@ test('BOSS greeting pins the company to the inspected job through the final clic
   const clean = offlineCli(t);
   assert.equal(JSON.parse(clean(['greet', 'boss'])).kind, 'delivered');
   assert.equal(JSON.parse(clean(['show', '1'])).company, '示例公司');
+});
+
+test('BOSS greeting cannot match a customer name in the company summary', t => {
+  const cli = offlineCli(t);
+  assert.throws(() => cli(['greet', 'boss', '/job_detail/example.html', '甲方科技'],
+    { COMPANY_BLOCK_ONLY: '1' }), /未匹配到预期的模拟页面/);
+  assert.deepEqual(JSON.parse(cli(['list'])), []);
+});
+
+test('BOSS greeting requires the recorded company even when deduplication treats names as similar', t => {
+  const cli = offlineCli(t, [{ platform: 'boss', job_key: 'example', title: '测试职位', company: '示例科技有限公司' }]);
+  cli(['import', 'jobs.json']);
+  assert.throws(() => cli(['greet-current', 'example'], { TEST_COMPANY: '示例网络有限公司' }), /公司与岗位账本不符/);
+  const job = JSON.parse(cli(['show', '1']));
+  assert.equal(job.company, '示例科技有限公司');
+  assert.deepEqual(job.events, []);
+  assert.deepEqual(JSON.parse(cli(['pending'])).attempts, []);
 });
 
 test('doctor is read only and summarizes only exact platform hosts without page details', async t => {
