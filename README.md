@@ -31,7 +31,7 @@ npm start
 
 `node scripts/jobs.mjs doctor` 只读检查 Node.js、SQLite 账本、配置格式、暂停标记和本机 Chrome 9333 端口的三平台标签页数量。页面是否已登录需手动确认。加 `--offline` 可跳过 Chrome 检查。输出中 `warning` 提示待补充的配置或可选环境，`error` 会返回非零退出码。工作台右上角的账本按钮可执行同一检查。
 
-`npm test` 运行离线测试。`npm pack` 生成本地压缩包，按 `package.json` 的文件清单收录统一命令、配置模板、工作台和测试。源码仓库另保留兼容脚本和一次性调试工具。解压方式为 `tar -xzf semi-auto-job-apply-0.1.0.tgz`。
+`npm test` 运行离线测试。`npm pack` 生成本地压缩包，按 `package.json` 的文件清单收录统一命令、配置模板、工作台和测试。解压方式为 `tar -xzf semi-auto-job-apply-0.1.0.tgz`。
 
 ## 日常怎么用
 
@@ -55,7 +55,9 @@ scripts/jobs.mjs    统一命令入口（--help 查看常用命令）
 scripts/web/         本地工作台、静态页面与隔离演示数据
 scripts/profile.template.json  新用户配置模板
 scripts/lib/        账本、操作校验、页面适配、收件箱、匹配和报表
-scripts/            兼容入口与原有平台表单、调试脚本
+scripts/            统一命令、监控、共享 CDP 模块和兼容入口
+docs/archive/legacy/  已停用的调试与表单脚本，仅供查阅源码
+docs/抖音/           本地素材目录，Git 忽略
 .job-data/          仅保存在本机的数据库、个人配置和暂停标记
 test/               离线回归测试
 docs/优化方案-2026-12-24.md   参考 ghost-job 写的优化方案（P0/P1/P2）
@@ -65,13 +67,15 @@ docs/优化方案-2026-12-24.md   参考 ghost-job 写的优化方案（P0/P1/P2
 
 | 前缀 | 平台 | 典型用途 |
 |---|---|---|
-| `boss_search*.mjs` | BOSS 直聘 | 关键词搜索，输出岗位卡片 JSON |
+| `boss_search3.mjs` | BOSS 直聘 | 关键词搜索，输出岗位卡片 JSON |
 | `boss_jd_batch*.mjs` | BOSS 直聘 | 批量打开岗位详情，抓 JD 文本 |
 | `boss_apply*.mjs` / `boss_greet*.mjs` | BOSS 直聘 | 投递并发送介绍语 / 仅打招呼 |
 | `boss_send.mjs` / `boss_finish2.mjs` | BOSS 直聘 | 在已有会话里发送消息 |
-| `read_threads.mjs` / `watch_reply.mjs` | BOSS 直聘 | 按名称查看会话 / 单次同步 BOSS 收件箱 |
-| `liepin_*.mjs` | 猎聘 | 搜索、点「聊一聊」、发消息、完善在线简历 |
-| `zhilian_*.mjs` | 智联招聘 | 搜索、立即投递、补发介绍、拒绝不合适的新招呼 |
+| `watch_reply.mjs` | BOSS 直聘 | 单次同步 BOSS 收件箱 |
+| `liepin_*.mjs` | 猎聘 | 搜索、点「聊一聊」、发消息 |
+| `zhilian_*.mjs` | 智联招聘 | 搜索、立即投递、补发介绍 |
+
+旧的直接操作脚本已归档为 Markdown。查询岗位、详情和对话分别使用 `search`、`jd` 和 `inbox`。在线简历编辑、企业屏蔽和拒绝新招呼请在招聘平台手动处理。`search` 成功时标准输出为单个 JSON 对象，可直接通过管道交给 `jq`。
 
 ## 本地使用
 
@@ -161,7 +165,7 @@ node scripts/jobs.mjs apply zhilian 评测 评测工程师 公司关键词 .job-
 
 - 每次新投递至少相隔 60 秒，单批上限 10 次或 20 分钟，间隔 20 分钟开启新批，每个本地自然日最多 3 批。操作尝试也占用额度。搜索前匹配历史占位记录及已接触的同公司、同职位岗位，唯一匹配时复用历史事件。多个候选无法唯一判定时进入复核队列并阻止本次投递。识别到验证、登录过期或平台限额提示时写入 `.job-data/STOP`，当天暂停统一入口的浏览器操作。
 - `node scripts/jobs.mjs pending` 查看未确认的操作。逐笔核对平台记录，用 `node scripts/jobs.mjs resolve 7 confirmed` 或 `node scripts/jobs.mjs resolve 7 failed` 处理。此处 `7` 是操作 ID。前者补记事件，后者允许重新操作。确认招呼成功后，只需单独处理介绍语。
-- 若页面缺少稳定 ID 或送达标记，请在平台人工核实、操作，再用 `event` 记账。旧版一次性调试和档案编辑脚本各自独立，以上限制适用于统一命令及已迁移的兼容入口。
+- 若页面缺少稳定 ID 或送达标记，请在平台人工核实、操作，再用 `event` 记账。BOSS 打招呼时会读取职位与公司名称，检查已有账本记录，并在点击时再次核对。公司关键词仅用于匹配公司字段和选择会话。
 
 ### 收件箱和人工回复
 
@@ -218,9 +222,7 @@ node scripts/jobs.mjs report keyword
 
 ## 公开演示与本地数据
 
-录屏可以直接使用 `demo`。常规的 `list`、`show`、`inbox` 和平台调试脚本可能输出公司、岗位链接、招聘者和聊天正文。将个人资料、导出记录和截图保存在 Git 忽略的 `.job-data/` 目录中。
-
-旧的猎聘教育表单脚本 `liepin_edu_fill.mjs` 与 `liepin_edu_fresh.mjs` 从环境变量 `JOB_SCHOOL`、`JOB_MAJOR` 读取学校和专业。`debug_chiguang.mjs` 的首个参数为 BOSS 岗位路径，例如 `/job_detail/xxxx.html`。旧脚本包含固定日期和页面坐标，运行前须核对。
+录屏可以直接使用 `demo`。常规的 `list`、`show`、`inbox` 可能输出公司、招聘者和聊天正文。将个人资料、导出记录和截图保存在 Git 忽略的 `.job-data/` 目录中。
 
 ## License
 

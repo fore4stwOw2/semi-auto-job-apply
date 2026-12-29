@@ -80,6 +80,19 @@ test('rendered chat adapters extract identities and message direction for all th
   }
 });
 
+test('preview falls back to the visible row recruiter ID and flags missing identity', () => {
+  const data = { threadId: 'example-thread', recruiterId: 'example-recruiter' };
+  const item = node({ text: '请问何时到岗？' });
+  item.parentElement = { closest: () => null };
+  item.closest = () => ({ dataset: data });
+  const read = () => previews({ platform: 'boss' }, {
+    all: () => [item], text: n => n?.innerText || '', propsOf: () => ({ source: { lastIsSelf: false } }),
+  })[0];
+  assert.equal(read().recruiter, data.recruiterId);
+  delete data.recruiterId;
+  assert.equal(read().needs_confirmation, true);
+});
+
 test('Liepin chat derives stable identity from rendered contact props', () => {
   const root = node({ className:'im-ui-basic-chat-modal' });
   const header = node({ className:'im-ui-chat-container', text:'陈先生 示例公司 · 招聘HR AI评测工程师' });

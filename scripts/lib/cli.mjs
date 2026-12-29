@@ -78,12 +78,7 @@ async function dispatch(db, [cmd, first, second, third, ...rest]) {
       messages: db.prepare('SELECT id,platform,job,category FROM messages WHERE needs_confirmation=1').all(),
     };
     case 'resolve': return resolveAttempt(db, first, second);
-    case 'search': {
-      const result = await withPage(first, page => search(db, page, first, second, third));
-      console.log('QQQ ' + second + (first === 'boss' ? ' @' + (third || '100010000') : ''));
-      console.log(JSON.stringify(result));
-      return;
-    }
+    case 'search': return withPage(first, page => search(db, page, first, second, third));
     case 'jd': return readJD(db, [first, second, third, ...rest].filter(Boolean));
     case 'apply': return apply(db, first, [second, third, ...rest]);
     case 'greet': return apply(db, first, [second, third, ...rest], true);

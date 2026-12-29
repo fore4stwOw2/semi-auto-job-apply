@@ -17,12 +17,32 @@ const assets = new Map([
 const settings = ['cities', 'years', 'threshold', 'education', 'minMonthlyK', 'directions', 'exclude', 'graduationYear', 'freshGraduate'];
 const subset = (value, keys) => Object.fromEntries(keys.filter(k => Object.hasOwn(value, k)).map(k => [k, value[k]]));
 
+function parseAssessment(raw) {
+  if (!raw) return null;
+  let result;
+  try {
+    result = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!Number.isFinite(result?.score) || !['recommend', 'review', 'skip'].includes(result.verdict)) return null;
+  for (const key of ['fit', 'gaps', 'reasons']) {
+    if (!Array.isArray(result[key]) || !result[key].every(item => typeof item === 'string')) return null;
+  }
+  return result;
+}
+
 function state(db, directory, demo) {
   const jobs = db.prepare(`SELECT id, job_key, platform, company, title, city, salary, jd, direction,
     score, verdict, assessment, resume_version, keyword FROM applications ORDER BY id`).all();
   for (const job of jobs) {
     job.events = history(db, job.id).map(({ kind, at, needs_confirmation }) => ({ kind, at, needs_confirmation }));
-    job.assessment = job.assessment && JSON.parse(job.assessment);
+    const assessment = parseAssessment(job.assessment);
+    if (job.assessment != null && !assessment) {
+      job.score = null;
+      job.verdict = null;
+    }
+    job.assessment = assessment;
   }
   const messages = db.prepare(`SELECT id,job,platform,direction,category,body,at,done,needs_confirmation
     FROM messages WHERE done=0 OR needs_confirmation=1 ORDER BY at DESC`).all();
